@@ -8,6 +8,8 @@ import android.view.KeyCharacterMap
 import android.view.KeyEvent
 import android.view.View
 import android.view.ViewGroup
+import android.view.Window
+import android.view.WindowManager
 import android.widget.FrameLayout
 import com.yuyan.imemodule.keyboard.InputView
 import com.yuyan.imemodule.keyboard.container.ClipBoardContainer
@@ -134,8 +136,7 @@ class ImeService : InputMethodService() {
     }
 
     override fun onCreateInputView(): View {
-        placeholderView = View(this)
-        return placeholderView!!
+        return View(this).apply { visibility = View.GONE }.also { placeholderView = it }
     }
 
     override fun setInputView(view: View) {
@@ -215,8 +216,7 @@ class ImeService : InputMethodService() {
         } catch (t: Throwable) {
             Log.e(logTag, "tryShowSecondary: failed", t)
             diag("副屏创建失败 ${t.javaClass.simpleName}: ${t.message}")
-            secondaryPresentation = null
-            secondaryInputView = null
+            dismissSecondary()
             return false
         }
     }
@@ -299,6 +299,9 @@ class ImeService : InputMethodService() {
         }
         // Log.d(logTag, "shownOnSecondary=$shownOnSecondary") // 调试标签已隐藏
 
+        // Android 在 onStartInputView 之前就配置了窗口，确定键盘去向后再同步一次。
+        window.window?.let { configureHostWindow(it) }
+
         // 设置输入视图（正常 IME 窗口）
         if (!shownOnSecondary) {
             if (!::mInputView.isInitialized) {
@@ -309,6 +312,8 @@ class ImeService : InputMethodService() {
             mInputView.onStartInputView(editorInfo, restarting)
             diag("3/3 已装载主屏键盘 键高=${EnvironmentSingleton.instance.skbHeight}")
         } else {
+            // 从同屏输入切回副屏时，移除仍挂在主屏窗口里的旧键盘。
+            placeholderView?.let { if (it.parent == null) setInputView(it) }
             diag("3/3 已交给副屏")
         }
 
@@ -366,6 +371,22 @@ class ImeService : InputMethodService() {
      * 我们本来就有候选栏和自绘键盘，不需要系统那层全屏编辑界面，直接关掉。
      */
     override fun onEvaluateFullscreenMode(): Boolean = false
+
+    // 始终在应用自己的输入框里编辑，不创建系统的全屏文本副本。
+    override fun onCreateExtractTextView(): View? = null
+
+    override fun onConfigureWindow(win: Window, isFullscreen: Boolean, isCandidatesOnly: Boolean) {
+        configureHostWindow(win)
+    }
+
+    private fun configureHostWindow(win: Window) {
+        // Thor 上空的 insets 区域仍可能被系统扩为整个 IME 窗口。
+        // 只禁用主屏占位窗口的触摸，同屏输入（包括副屏创建失败）必须恢复。
+        val onSecondary = secondaryInputView != null
+        val noTouch = WindowManager.LayoutParams.FLAG_NOT_TOUCHABLE
+        win.setFlags(if (onSecondary) noTouch else 0, noTouch)
+        win.setLayout(ViewGroup.LayoutParams.MATCH_PARENT, if (onSecondary) 1 else ViewGroup.LayoutParams.WRAP_CONTENT)
+    }
 
     override fun onBindInput() {
         super.onBindInput()
@@ -617,15 +638,15 @@ class ImeService : InputMethodService() {
 
     override fun onComputeInsets(outInsets: InputMethodService.Insets) {
         val activeView = getActiveInputView() ?: return
-        // 副屏场景：主屏不受输入法影响，不调整内容区域（避免主屏被全屏输入框覆盖）
+        // 副屏显示键盘时，环境尺寸属于副屏。主屏窗口不占布局空间，也不接收触摸。
         if (secondaryInputView != null) {
+            val hostHeight = window.window?.decorView?.height ?: 0
             outInsets.apply {
-                contentTopInsets = EnvironmentSingleton.instance.mScreenHeight
-                visibleTopInsets = EnvironmentSingleton.instance.mScreenHeight
-                touchableInsets = InputMethodService.Insets.TOUCHABLE_INSETS_CONTENT
+                contentTopInsets = hostHeight
+                visibleTopInsets = hostHeight
+                touchableInsets = InputMethodService.Insets.TOUCHABLE_INSETS_REGION
                 touchableRegion.setEmpty()
             }
-            // Log.d(logTag, "onComputeInsets: secondary active, primary unaffected") // 调试标签已隐藏
             return
         }
         val (x, y) = intArrayOf(0, 0).also { if(activeView.isAddPhrases) activeView.mAddPhrasesLayout.getLocationInWindow(it) else activeView.mSkbRoot.getLocationInWindow(it) }

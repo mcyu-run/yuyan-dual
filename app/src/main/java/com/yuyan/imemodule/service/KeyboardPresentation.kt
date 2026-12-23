@@ -6,6 +6,8 @@ import android.os.Build
 import android.util.DisplayMetrics
 import android.view.ContextThemeWrapper
 import android.graphics.Color
+import android.graphics.Rect
+import android.graphics.Region
 import android.graphics.drawable.ColorDrawable
 import android.os.Bundle
 import android.view.Display
@@ -84,7 +86,7 @@ class KeyboardPresentation(
             )
             setBackgroundColor(if (forceFull) fullBg else Color.TRANSPARENT)
         }
-        inputView = InputView(context, service).apply {
+        inputView = InputView(context, service, window).apply {
             layoutParams = FrameLayout.LayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT,
                 ViewGroup.LayoutParams.WRAP_CONTENT,
@@ -93,5 +95,28 @@ class KeyboardPresentation(
         }
         root.addView(inputView)
         setContentView(root)
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+            trackKeyboardTouchRegion()
+        }
+    }
+
+    @androidx.annotation.RequiresApi(Build.VERSION_CODES.TIRAMISU)
+    private fun trackKeyboardTouchRegion() {
+        // 副屏窗口可能比键盘大。只保留键盘、短语编辑栏和弹出层在窗口内的可见区域。
+        var lastTouchableRegion: Region? = null
+        inputView.viewTreeObserver.addOnGlobalLayoutListener {
+            val surface = inputView.rootSurfaceControl ?: return@addOnGlobalLayoutListener
+            val region = Region()
+            val bounds = Rect()
+            for (i in 0 until inputView.childCount) {
+                val child = inputView.getChildAt(i)
+                if (child.isShown && child.getGlobalVisibleRect(bounds)) region.union(bounds)
+            }
+            // setTouchableRegion 会触发布局，区域不变时不要重复设置。
+            if (region != lastTouchableRegion) {
+                surface.setTouchableRegion(region)
+                lastTouchableRegion = region
+            }
+        }
     }
 }

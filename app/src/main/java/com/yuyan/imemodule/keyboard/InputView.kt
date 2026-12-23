@@ -10,6 +10,7 @@ import android.view.LayoutInflater
 import android.view.MotionEvent
 import android.view.View
 import android.view.ViewGroup
+import android.view.Window
 import android.view.WindowInsets
 import android.view.WindowInsetsController
 import android.view.inputmethod.EditorInfo
@@ -69,7 +70,11 @@ import kotlin.math.absoluteValue
  */
 
 @SuppressLint("ViewConstructor")
-class InputView(context: Context, service: ImeService) : LifecycleRelativeLayout(context), IResponseKeyEvent {
+class InputView(
+    context: Context,
+    service: ImeService,
+    keyboardWindow: Window? = service.window.window
+) : LifecycleRelativeLayout(context), IResponseKeyEvent {
     private val clipboardItemTimeout = getInstance().clipboard.clipboardItemTimeout.getValue()
     private var chinesePrediction = true
     var isAddPhrases = false
@@ -91,7 +96,7 @@ class InputView(context: Context, service: ImeService) : LifecycleRelativeLayout
     var hasSelectionAll = false   // 编辑键盘选择模式
 
     init {
-        initNavbarBackground(service)
+        initNavbarBackground(keyboardWindow)
         this.service = service
         mSkbRoot = LayoutInflater.from(context).inflate(R.layout.sdk_skb_container, this, false) as RelativeLayout
         addView(mSkbRoot)
@@ -771,9 +776,9 @@ class InputView(context: Context, service: ImeService) : LifecycleRelativeLayout
         }
     }
 
-    private fun initNavbarBackground(service: ImeService) {
-        // 无条件调整系统栏位：禁用 decorFits 并隐藏导航栏，确保键盘拥有稳定的底部空间
-        service.window.window!!.also {
+    private fun initNavbarBackground(keyboardWindow: Window?) {
+        // 只调整承载键盘的窗口，避免下屏键盘改变上屏应用的系统栏布局。
+        keyboardWindow?.let {
             WindowCompat.setDecorFitsSystemWindows(it, false)
             if (Build.VERSION.SDK_INT < Build.VERSION_CODES.R){
                 @Suppress("DEPRECATION")

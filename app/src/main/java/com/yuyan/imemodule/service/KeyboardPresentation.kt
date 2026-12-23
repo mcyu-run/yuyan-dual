@@ -86,7 +86,7 @@ class KeyboardPresentation(
             )
             setBackgroundColor(if (forceFull) fullBg else Color.TRANSPARENT)
         }
-        inputView = InputView(context, service).apply {
+        inputView = InputView(context, service, window).apply {
             layoutParams = FrameLayout.LayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT,
                 ViewGroup.LayoutParams.WRAP_CONTENT,

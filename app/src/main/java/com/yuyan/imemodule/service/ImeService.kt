@@ -8,6 +8,7 @@ import android.view.KeyCharacterMap
 import android.view.KeyEvent
 import android.view.View
 import android.view.ViewGroup
+import android.view.Window
 import android.widget.FrameLayout
 import com.yuyan.imemodule.keyboard.InputView
 import com.yuyan.imemodule.keyboard.container.ClipBoardContainer
@@ -298,6 +299,9 @@ class ImeService : InputMethodService() {
         }
         // Log.d(logTag, "shownOnSecondary=$shownOnSecondary") // 调试标签已隐藏
 
+        // Android 在 onStartInputView 之前就配置了窗口，确定键盘去向后再同步一次。
+        window.window?.let { configureHostWindow(it) }
+
         // 设置输入视图（正常 IME 窗口）
         if (!shownOnSecondary) {
             if (!::mInputView.isInitialized) {
@@ -367,6 +371,20 @@ class ImeService : InputMethodService() {
      * 我们本来就有候选栏和自绘键盘，不需要系统那层全屏编辑界面，直接关掉。
      */
     override fun onEvaluateFullscreenMode(): Boolean = false
+
+    // 始终在应用自己的输入框里编辑，不创建系统的全屏文本副本。
+    override fun onCreateExtractTextView(): View? = null
+
+    override fun onConfigureWindow(win: Window, isFullscreen: Boolean, isCandidatesOnly: Boolean) {
+        configureHostWindow(win)
+    }
+
+    private fun configureHostWindow(win: Window) {
+        // 副屏输入时只保留一个非零高度的 IME 窗口维持输入连接。
+        // onComputeInsets 会将这 1px 排除在应用避让和触摸范围之外。
+        val height = if (secondaryInputView != null) 1 else ViewGroup.LayoutParams.WRAP_CONTENT
+        win.setLayout(ViewGroup.LayoutParams.MATCH_PARENT, height)
+    }
 
     override fun onBindInput() {
         super.onBindInput()

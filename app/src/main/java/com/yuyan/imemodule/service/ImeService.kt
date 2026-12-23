@@ -134,8 +134,7 @@ class ImeService : InputMethodService() {
     }
 
     override fun onCreateInputView(): View {
-        placeholderView = View(this)
-        return placeholderView!!
+        return View(this).apply { visibility = View.GONE }.also { placeholderView = it }
     }
 
     override fun setInputView(view: View) {
@@ -309,6 +308,8 @@ class ImeService : InputMethodService() {
             mInputView.onStartInputView(editorInfo, restarting)
             diag("3/3 已装载主屏键盘 键高=${EnvironmentSingleton.instance.skbHeight}")
         } else {
+            // 从同屏输入切回副屏时，移除仍挂在主屏窗口里的旧键盘。
+            placeholderView?.let { if (it.parent == null) setInputView(it) }
             diag("3/3 已交给副屏")
         }
 
@@ -617,15 +618,15 @@ class ImeService : InputMethodService() {
 
     override fun onComputeInsets(outInsets: InputMethodService.Insets) {
         val activeView = getActiveInputView() ?: return
-        // 副屏场景：主屏不受输入法影响，不调整内容区域（避免主屏被全屏输入框覆盖）
+        // 副屏显示键盘时，环境尺寸属于副屏。主屏窗口不占布局空间，也不接收触摸。
         if (secondaryInputView != null) {
+            val hostHeight = window.window?.decorView?.height ?: 0
             outInsets.apply {
-                contentTopInsets = EnvironmentSingleton.instance.mScreenHeight
-                visibleTopInsets = EnvironmentSingleton.instance.mScreenHeight
-                touchableInsets = InputMethodService.Insets.TOUCHABLE_INSETS_CONTENT
+                contentTopInsets = hostHeight
+                visibleTopInsets = hostHeight
+                touchableInsets = InputMethodService.Insets.TOUCHABLE_INSETS_REGION
                 touchableRegion.setEmpty()
             }
-            // Log.d(logTag, "onComputeInsets: secondary active, primary unaffected") // 调试标签已隐藏
             return
         }
         val (x, y) = intArrayOf(0, 0).also { if(activeView.isAddPhrases) activeView.mAddPhrasesLayout.getLocationInWindow(it) else activeView.mSkbRoot.getLocationInWindow(it) }

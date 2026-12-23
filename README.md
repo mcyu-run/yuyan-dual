@@ -16,7 +16,7 @@
 </p>
 
 <p align="center">
-  <a href="https://github.com/mcyu-run/yuyan-dual/releases/download/v0.3.10-thor.1/yuyan-thor-touch-debug.apk"><strong>下载 AYN Thor 触控测试版 APK</strong></a>
+  <a href="https://github.com/mcyu-run/yuyan-dual/releases/download/v0.3.10-thor.1/yuyan-thor-touch-debug.apk"><strong>下载 AYN Thor 双屏测试版 2 APK</strong></a>
   &nbsp;·&nbsp;
   <a href="https://github.com/RenJoyStars/yuyan-dual/releases/latest">上游正式版</a>
   &nbsp;·&nbsp;
@@ -27,18 +27,18 @@
 
 ---
 
-## AYN Thor 下屏输入触控修复
+## AYN Thor 下屏输入与上屏显示修复
 
-[测试版 v0.3.10-thor.1](https://github.com/mcyu-run/yuyan-dual/releases/tag/v0.3.10-thor.1) 针对下屏键盘弹出后，必须收起键盘才能点击其他区域的问题。修复代码见 [触控修复分支](https://github.com/mcyu-run/yuyan-dual/tree/fix/ayn-thor-touch-passthrough)。
+[双屏测试版 2](https://github.com/mcyu-run/yuyan-dual/releases/tag/v0.3.10-thor.1) 沿用第一版的下载地址，可直接覆盖安装。第二版保留键盘外触控修复，并针对下屏输入时上屏出现全屏输入框的问题调整了窗口布局。对应源码见 [365b21c](https://github.com/mcyu-run/yuyan-dual/tree/365b21c50060a9fe12739fd2510da3149f283943)。
 
-- **上屏**：键盘移到下屏时，清除上屏残留的键盘视图，让应用继续接收点击和滑动。
+- **上屏**：键盘移到下屏时，禁用全屏编辑视图。上屏仅保留 1 像素高的输入法窗口，不接收触摸。下屏键盘只调整自身窗口的导航栏。
 - **下屏**：在 Android 13 及以上，只有键盘、短语编辑栏和弹出层的可见区域接收触摸，外侧空白区域的点击交给后面的应用。
 
 **安装与验证**（ARM64 调试包，尚待 AYN Thor 真机验证）
 
-1. 下载并安装 `yuyan-thor-touch-debug.apk`，在系统输入法设置中启用并选择「语燕双屏版（触控测试）」。测试包使用独立包名 `com.yuyan.pinyin.online.debug`，可与上游正式版共存。
-2. 在上屏点开输入框，保持下屏键盘打开，尝试滚动上屏页面、切换输入框，再用下屏键盘打字和选词。
-3. 如需验证下屏空白区域，在「双屏」设置中关闭「主屏激活时强制全屏」，调低键盘高度后，点击键盘外露出的应用区域。
+1. 下载并安装 `yuyan-thor-touch-debug.apk`，在系统输入法设置中启用并选择「语燕双屏版（双屏测试 2）」。测试包使用独立包名 `com.yuyan.pinyin.online.debug`，可与上游正式版共存。
+2. 在上屏点开输入框，用下屏键盘打字和选词，检查上屏是否保留原应用界面、文字是否进入原输入框。保持键盘打开，尝试滚动上屏页面并切换输入框。
+3. 如果下屏键盘外有空白区域，检查能否点击后方应用。
 
 ## 上游核心改动（基于 [Maditer/YuyanDual](https://github.com/Maditer/YuyanDual)）
 

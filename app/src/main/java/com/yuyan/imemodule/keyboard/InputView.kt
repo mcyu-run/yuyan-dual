@@ -23,6 +23,7 @@ import androidx.core.graphics.scale
 import androidx.core.view.ViewCompat
 import androidx.core.view.WindowCompat
 import androidx.core.view.WindowInsetsCompat
+import androidx.core.view.doOnAttach
 import androidx.core.view.get
 import androidx.core.view.postDelayed
 import com.yuyan.imemodule.R
@@ -784,8 +785,13 @@ class InputView(
                 @Suppress("DEPRECATION")
                 it.navigationBarColor = Color.TRANSPARENT
             } else {
-                it.insetsController?.systemBarsBehavior = WindowInsetsController.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE
-                it.insetsController?.hide(WindowInsets.Type.navigationBars())
+                // Presentation 在 setContentView 之前还没有 DecorView，等键盘挂到实际窗口再取控制器。
+                doOnAttach { view ->
+                    view.windowInsetsController?.apply {
+                        systemBarsBehavior = WindowInsetsController.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE
+                        hide(WindowInsets.Type.navigationBars())
+                    }
+                }
             }
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) it.isNavigationBarContrastEnforced = false
         }

@@ -9,6 +9,7 @@ import android.view.KeyEvent
 import android.view.View
 import android.view.ViewGroup
 import android.view.Window
+import android.view.WindowManager
 import android.widget.FrameLayout
 import com.yuyan.imemodule.keyboard.InputView
 import com.yuyan.imemodule.keyboard.container.ClipBoardContainer
@@ -215,8 +216,7 @@ class ImeService : InputMethodService() {
         } catch (t: Throwable) {
             Log.e(logTag, "tryShowSecondary: failed", t)
             diag("副屏创建失败 ${t.javaClass.simpleName}: ${t.message}")
-            secondaryPresentation = null
-            secondaryInputView = null
+            dismissSecondary()
             return false
         }
     }
@@ -380,10 +380,12 @@ class ImeService : InputMethodService() {
     }
 
     private fun configureHostWindow(win: Window) {
-        // 副屏输入时只保留一个非零高度的 IME 窗口维持输入连接。
-        // onComputeInsets 会将这 1px 排除在应用避让和触摸范围之外。
-        val height = if (secondaryInputView != null) 1 else ViewGroup.LayoutParams.WRAP_CONTENT
-        win.setLayout(ViewGroup.LayoutParams.MATCH_PARENT, height)
+        // Thor 上空的 insets 区域仍可能被系统扩为整个 IME 窗口。
+        // 只禁用主屏占位窗口的触摸，同屏输入（包括副屏创建失败）必须恢复。
+        val onSecondary = secondaryInputView != null
+        val noTouch = WindowManager.LayoutParams.FLAG_NOT_TOUCHABLE
+        win.setFlags(if (onSecondary) noTouch else 0, noTouch)
+        win.setLayout(ViewGroup.LayoutParams.MATCH_PARENT, if (onSecondary) 1 else ViewGroup.LayoutParams.WRAP_CONTENT)
     }
 
     override fun onBindInput() {
